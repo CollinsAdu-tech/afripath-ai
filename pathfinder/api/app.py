@@ -21,6 +21,9 @@ from fastapi import FastAPI, Request
 from fastapi.responses import Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from ..accounts.auth import TokenVerifier
+from ..accounts.routes import register as register_accounts
+from ..accounts.store import Store
 from ..engine import CareerNotFoundError, Engine, InputValidationError
 from ..knowledge import load_knowledge_base_from_dir
 from ..util import js_json_value
@@ -58,7 +61,8 @@ def _cors_headers(settings: Settings, origin: str | None) -> dict[str, str]:
     return {"Access-Control-Allow-Origin": origin, "Vary": "Origin"} if origin in allowed else {}
 
 
-def create_app(settings: Settings | None = None, engine: Engine | None = _UNSET, kb_error: Exception | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, engine: Engine | None = _UNSET, kb_error: Exception | None = None,
+               verifier: TokenVerifier | None = None, store: Store | None = None) -> FastAPI:
     """Build the app. With no ``engine`` the knowledge base is loaded from ``settings.kb_dir``; if that fails the app
     still starts, answers /health with 503 and every other endpoint with 503 (so a deployment platform sees an
     unhealthy instance instead of a crash loop)."""
@@ -72,6 +76,10 @@ def create_app(settings: Settings | None = None, engine: Engine | None = _UNSET,
             _log({"level": "error", "message": f"Knowledge base failed to load: {e}",
                   "issues": getattr(e, "issues", [])[:5]}, sys.stderr)
     h = Handlers(engine, kb_error)
+    if verifier is None and settings.neon_auth_url:
+        verifier = TokenVerifier(settings.neon_auth_url)
+    if store is None and settings.database_url:
+        store = Store(settings.database_url)
 
     docs = settings.enable_docs
     app = FastAPI(
@@ -118,14 +126,14 @@ def create_app(settings: Settings | None = None, engine: Engine | None = _UNSET,
             if request.method == "OPTIONS":
                 out = Response(status_code=204, headers={
                     **_cors_headers(settings, origin),
-                    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-                    "Access-Control-Allow-Headers": "Content-Type, X-Request-Id",
+                    "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+                    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Request-Id",
                     "Access-Control-Max-Age": "600",
                     "Content-Type": "application/json; charset=utf-8",
                     "Cache-Control": "no-store",
                 })
             else:
-                if request.method == "POST":
+                if request.method in ("POST", "PUT"):
                     ctype = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
                     if ctype != "application/json":
                         raise ApiError(415, "UNSUPPORTED_MEDIA_TYPE", "Send the request with Content-Type: application/json.")
@@ -212,6 +220,7 @@ def create_app(settings: Settings | None = None, engine: Engine | None = _UNSET,
     async def roadmaps(request: Request) -> Response:
         return JsonResponse(h.roadmaps(request.state.body))
 
+    register_accounts(app, JsonResponse, engine, verifier, store)
     return app
 
 
