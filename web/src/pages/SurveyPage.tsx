@@ -106,7 +106,7 @@ export function SurveyPage() {
           )}
           {opts.status === 'ready' && <Survey options={opts.data.options} />}
         </div>
-        <p className="survey-privacy small">Your answers are sent to the AfriPath AI engine to work out your matches. The engine does not store or log them. They stay in this browser tab so you can go back and change them.</p>
+        <p className="survey-privacy small">Your answers are sent to the AfriPath AI engine to work out your matches. They stay in this browser tab so you can go back and change them. They are saved to an account only if you sign in.</p>
       </section>
     </>
   );

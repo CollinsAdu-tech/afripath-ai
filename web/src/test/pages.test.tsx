@@ -236,13 +236,13 @@ describe('opportunities page', () => {
 });
 
 describe('coming-soon pages make no claims', () => {
-  it('mentorship says no mentors are announced and login is disabled', () => {
+  it('mentorship says no mentors are announced and login is optional', () => {
     mockApi();
     const a = open('/mentorship');
     expect(screen.getByText(/no mentors have been announced/i)).toBeInTheDocument();
     a.unmount();
     open('/login');
-    expect(screen.getByLabelText('Email')).toBeDisabled();
-    expect(screen.getByLabelText('Password')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeEnabled();
+    expect(screen.getByRole('link', { name: /Continue without an account/ })).toBeInTheDocument();
   });
 });

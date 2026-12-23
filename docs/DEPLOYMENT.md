@@ -97,3 +97,18 @@ A free Render service has about 750 instance hours a month, which covers one ser
 ## Container note
 
 No Dockerfile is provided because none was built or tested here. A container needs a Python 3.10+ base image, `pip install -r requirements.txt`, `EXPOSE 8080` and `CMD ["uvicorn","pathfinder.api.main:app","--host","0.0.0.0","--port","8080"]`.
+
+## Accounts (optional)
+
+Set both on the Render service to turn on saving for signed-in students:
+
+| Variable | Meaning |
+|---|---|
+| `DATABASE_URL` | Neon connection string. Secret. Tables are created automatically. |
+| `NEON_AUTH_URL` | The Auth URL from Neon, used to verify login tokens. |
+
+In Neon Auth, add the site's address as a trusted domain. The site forwards `/neon-auth/*` to Neon
+(`web/vercel.json`, `web/vite.config.ts`), so change the address in both files if the Neon project changes.
+
+Endpoints, all needing `Authorization: Bearer <token>`: `GET /v1/me`, `PUT /v1/me/survey`,
+`PUT /v1/me/progress`, `DELETE /v1/me`.

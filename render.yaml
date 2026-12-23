@@ -10,5 +10,9 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.6
+      - key: DATABASE_URL
+        sync: false   # secret: the Neon connection string
+      - key: NEON_AUTH_URL
+        sync: false   # the Auth URL from Neon
       - key: CORS_ALLOWED_ORIGINS
         sync: false   # set to your front-end URL, e.g. https://afripath-ai.<you>.workers.dev

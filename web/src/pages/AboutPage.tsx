@@ -38,7 +38,7 @@ export function AboutPage() {
         <div className="grid-3">
           <Reveal as="article" className="panel"><h3>Explained, not a black box</h3><p>Every match shows the answers behind it and how the score was worked out. The score is a guide for exploring, never a prediction of success.</p></Reveal>
           <Reveal as="article" delay={0.08} className="panel"><h3>Honest about what we know</h3><p>Courses and opportunities come from a source list we have not independently verified, and we say so. We never call something free or open unless the source does.</p></Reveal>
-          <Reveal as="article" delay={0.16} className="panel"><h3>Private by default</h3><p>No account is needed and the survey asks for no name, email or phone number. The engine does not store your answers.</p></Reveal>
+          <Reveal as="article" delay={0.16} className="panel"><h3>Private by default</h3><p>No account is needed and the survey asks for no name, email or phone number. Your answers are saved only if you choose to sign in, and you can delete them.</p></Reveal>
         </div>
       </div></section>
 
