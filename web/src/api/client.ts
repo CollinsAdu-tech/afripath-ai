@@ -7,7 +7,7 @@ const API_BASE: string = import.meta.env.VITE_API_BASE ?? '';
 /**
  * A free host may be asleep, so the first request after a quiet spell can take a minute. Requests that fail
  * in a way that looks like "still starting up" (no answer, timeout, 502/503/504) are retried until `maxWaitMs`
- * has passed. Every call here is safe to repeat: they only compute answers and never store anything.
+ * has passed. Every call here is safe to repeat: they either compute answers or set saved data to the same value again.
  */
 export const retryPolicy = { attemptTimeoutMs: 20_000, maxWaitMs: 75_000, retryDelayMs: 2_500, slowAfterMs: 4_000 };
 
@@ -30,7 +30,9 @@ export class ApiProblem extends Error {
   }
 }
 
-async function once<T>(method: 'GET' | 'POST', path: string, body?: unknown, outer?: AbortSignal): Promise<T> {
+type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
+
+async function once<T>(method: Method, path: string, body?: unknown, outer?: AbortSignal, token?: string): Promise<T> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort('timeout'), retryPolicy.attemptTimeoutMs);
   const onOuter = () => ctl.abort('aborted');
@@ -40,7 +42,10 @@ async function once<T>(method: 'GET' | 'POST', path: string, body?: unknown, out
     res = await fetch(API_BASE + path, {
       method,
       signal: ctl.signal,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      headers: {
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
@@ -76,14 +81,14 @@ const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve) 
 const retryable = (e: unknown): boolean =>
   e instanceof ApiProblem && (e.kind === 'network' || e.kind === 'timeout' || e.status === 502 || e.status === 503 || e.status === 504);
 
-async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown, outer?: AbortSignal): Promise<T> {
+async function call<T>(method: Method, path: string, body?: unknown, outer?: AbortSignal, token?: string): Promise<T> {
   const started = Date.now();
   let clearSlow: (() => void) | null = null;
   const slowTimer = setTimeout(() => { clearSlow = markSlow(); }, retryPolicy.slowAfterMs);
   try {
     for (;;) {
       try {
-        return await once<T>(method, path, body, outer);
+        return await once<T>(method, path, body, outer, token);
       } catch (e) {
         const budgetLeft = retryPolicy.maxWaitMs - (Date.now() - started) > retryPolicy.retryDelayMs;
         if (!retryable(e) || outer?.aborted || !budgetLeft) throw e;
@@ -96,6 +101,19 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown, out
     (clearSlow as (() => void) | null)?.();
   }
 }
+
+export interface SavedData {
+  survey: { profile: StudentProfile; updatedAt: string } | null;
+  progress: Record<string, string[]>;
+}
+
+/** The signed-in student's own data. `token` is the short-lived login token. */
+export const account = {
+  load: (token: string) => call<SavedData>('GET', '/v1/me', undefined, undefined, token),
+  saveSurvey: (token: string, profile: StudentProfile) => call<{ saved: boolean }>('PUT', '/v1/me/survey', { profile }, undefined, token),
+  saveProgress: (token: string, careerId: string, done: string[]) => call<{ saved: boolean }>('PUT', '/v1/me/progress', { careerId, done }, undefined, token),
+  remove: (token: string) => call<{ deleted: boolean }>('DELETE', '/v1/me', undefined, undefined, token),
+};
 
 export const api = {
   health: (signal?: AbortSignal) => call<HealthResponse>('GET', '/health', undefined, signal),

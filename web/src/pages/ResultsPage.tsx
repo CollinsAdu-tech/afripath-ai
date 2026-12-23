@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { useAccount } from '../account/AccountContext';
 import { api } from '../api/client';
 import { PageHero } from '../components/PageHero';
 import { RecommendationsView } from '../components/Recommendations';
@@ -13,6 +15,13 @@ export function ResultsPage() {
   const ready = hasAnswers(profile);
   const state = useAsync((s) => (ready ? api.recommend(profile, s) : Promise.reject(new Error('no answers'))), ready ? JSON.stringify(profile) : 'none');
   const top = state.status === 'ready' ? state.data.recommendations[0]?.title : undefined;
+  const { status, problem, saveSurvey } = useAccount();
+  const loaded = state.status === 'ready';
+  const answersKey = JSON.stringify(profile);
+  // Each new set of answers replaces what is saved, so retaking the survey updates the account.
+  useEffect(() => {
+    if (status === 'signedIn' && ready && loaded) void saveSurvey();
+  }, [status, ready, loaded, answersKey, saveSurvey]);
   useTitle(top ? `${top} and more` : 'Your results');
 
   return (
@@ -22,7 +31,9 @@ export function ResultsPage() {
       </PageHero>
       <section className="wrap" style={{ paddingBottom: 'clamp(60px,8vw,130px)' }}>
         <div id="results" aria-live="polite">
-          {!ready && (
+          {status === 'signedIn' && problem && <p className="notice" role="alert">{problem}</p>}
+          {!ready && status === 'loading' && <Spinner label="Checking for your saved answers" />}
+          {!ready && status !== 'loading' && (
             <ProblemPanel title="Take the survey first"><p>We need a few of your answers to work out your matches.</p><p><LinkButton to="/afripath-ai" variant="primary">Start the survey</LinkButton></p></ProblemPanel>
           )}
           {ready && state.status === 'loading' && <Spinner label="Working out your matches" />}
@@ -36,6 +47,7 @@ export function ResultsPage() {
             <ProblemPanel title="We could not get your matches"><p>{state.error.message}</p><p><button className="btn btn--primary" type="button" onClick={state.reload}>Try again</button></p></ProblemPanel>
           ))}
           {ready && state.status === 'ready' && <RecommendationsView res={state.data} />}
+          {ready && state.status === 'ready' && status === 'signedOut' && <p className="center"><LinkButton to="/login">Sign in to keep your matches</LinkButton></p>}
         </div>
       </section>
     </>

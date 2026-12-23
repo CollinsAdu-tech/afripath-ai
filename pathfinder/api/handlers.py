@@ -23,6 +23,9 @@ ROUTE_METHODS: dict[str, str] = {
     "/v1/careers": "GET",
     "/v1/recommendations": "POST",
     "/v1/roadmaps": "POST",
+    "/v1/me": "GET, DELETE",
+    "/v1/me/survey": "PUT",
+    "/v1/me/progress": "PUT",
 }
 
 

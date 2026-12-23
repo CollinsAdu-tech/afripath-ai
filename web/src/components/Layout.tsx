@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useAccount } from '../account/AccountContext';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Arrow, Hills, Logo } from './Icons';
 import { SITE } from '../lib/useTitle';
@@ -15,6 +16,7 @@ function Header() {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const { pathname } = useLocation();
+  const signedIn = useAccount().status === 'signedIn';
 
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
@@ -39,7 +41,7 @@ function Header() {
           ))}
         </ul>
         <div className="nav-cta">
-          <Link className="btn btn--steel" to="/login">Login</Link>
+          <Link className="btn btn--steel" to="/login">{signedIn ? 'Account' : 'Login'}</Link>
           <button className="menu-btn" type="button" aria-label="Menu" aria-expanded={open} aria-controls="nav-links" onClick={() => setOpen((o) => !o)}><span /><span /><span /></button>
         </div>
       </div>

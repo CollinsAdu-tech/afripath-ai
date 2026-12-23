@@ -1,4 +1,4 @@
-"""Server settings, read from environment variables (all optional). No secrets are required."""
+"""Server settings, read from environment variables (all optional). Only accounts need a secret (DATABASE_URL)."""
 
 from __future__ import annotations
 
@@ -31,6 +31,8 @@ class Settings:
     max_body_bytes: int = 32 * 1024
     log_requests: bool = True
     enable_docs: bool = True
+    database_url: str | None = field(default=None, repr=False)  # secret; accounts are off without it
+    neon_auth_url: str | None = None
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
@@ -44,4 +46,6 @@ class Settings:
             max_body_bytes=_int(env.get("MAX_BODY_BYTES"), 32 * 1024, 1024, 1024 * 1024),
             log_requests=env.get("LOG_REQUESTS") != "false",
             enable_docs=env.get("ENABLE_DOCS") != "false",
+            database_url=(env.get("DATABASE_URL") or "").strip() or None,
+            neon_auth_url=(env.get("NEON_AUTH_URL") or "").strip() or None,
         )
