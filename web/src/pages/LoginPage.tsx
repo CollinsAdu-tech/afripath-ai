@@ -9,10 +9,10 @@ export function LoginPage() {
   const { status, user, problem, signIn, signOut, deleteData } = useAccount();
   const [confirming, setConfirming] = useState(false);
   const signedIn = status === 'signedIn';
-  useTitle(signedIn ? 'Your account' : 'Login');
+  useTitle(signedIn ? 'Your profile' : 'Login');
   return (
     <>
-      <PageHero pill="Accounts" title={signedIn ? ['Your ', { accent: 'account' }] : [{ accent: 'Sign in' }, ' to save your path']} lead="An account keeps your matches and roadmap progress across devices. You do not need one to use AfriPath AI." />
+      <PageHero pill={signedIn ? 'Profile' : 'Accounts'} title={signedIn ? ['Your ', { accent: 'profile' }] : [{ accent: 'Sign in' }, ' to save your path']} lead="An account keeps your matches and roadmap progress across devices. You do not need one to use AfriPath AI." />
       <section className="wrap" style={{ paddingBottom: 'clamp(60px,8vw,130px)' }}>
         <Reveal className="panel login-card">
           {problem && <p className="notice" role="alert">{problem}</p>}

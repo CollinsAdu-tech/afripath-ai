@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAccount } from '../account/AccountContext';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Arrow, Hills, Logo } from './Icons';
+import { Arrow, Hills, Logo, Person } from './Icons';
 import { SITE } from '../lib/useTitle';
 import { useWaking } from '../api/wake';
 
@@ -39,9 +39,13 @@ function Header() {
           {NAV.map((n) => (
             <li key={n.to}><NavLink to={n.to} className={'ai' in n ? 'is-ai' : undefined}>{n.label}</NavLink></li>
           ))}
+          {/* Phones have no room for the header button, so the menu carries it. */}
+          <li className="nav-account"><NavLink to="/login">{signedIn ? <><Person width={20} height={20} />Profile</> : 'Login'}</NavLink></li>
         </ul>
         <div className="nav-cta">
-          <Link className="btn btn--steel" to="/login">{signedIn ? 'Account' : 'Login'}</Link>
+          {signedIn
+            ? <Link className="btn profile-btn" to="/login"><span className="avatar"><Person width={18} height={18} /></span>Profile</Link>
+            : <Link className="btn btn--steel" to="/login">Login</Link>}
           <button className="menu-btn" type="button" aria-label="Menu" aria-expanded={open} aria-controls="nav-links" onClick={() => setOpen((o) => !o)}><span /><span /><span /></button>
         </div>
       </div>
@@ -50,7 +54,8 @@ function Header() {
 }
 
 function Footer() {
-  const links = [{ to: '/', label: 'Home', end: true }, ...NAV, { to: '/login', label: 'Login' }, { to: '/privacy', label: 'Privacy' }];
+  const signedIn = useAccount().status === 'signedIn';
+  const links = [{ to: '/', label: 'Home', end: true }, ...NAV, { to: '/login', label: signedIn ? 'Profile' : 'Login' }, { to: '/privacy', label: 'Privacy' }];
   return (
     <footer className="site-footer">
       <div className="wrap">

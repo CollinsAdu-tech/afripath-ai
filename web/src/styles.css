@@ -100,6 +100,9 @@ button { font: inherit; color: inherit; }
 .nav-links a.is-ai { background: var(--lime); padding: 7px 14px; border-radius: 999px; }
 .nav-links a.is-ai::after { display: none; }
 .nav-cta { display: flex; align-items: center; gap: 12px; }
+.profile-btn { padding: .35em 1em .35em .4em; font-size: .95rem; gap: 8px; }
+.avatar { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; background: #3e5a76; color: #fff; }
+.nav-links .nav-account { display: none; }
 .menu-btn { display: none; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
 .menu-btn span { display: block; width: 18px; height: 2px; background: var(--ink); margin: 4px auto; transition: transform .25s, opacity .25s; }
 .menu-open .menu-btn span:nth-child(1) { transform: translateY(6px) rotate(45deg); }
@@ -113,6 +116,8 @@ button { font: inherit; color: inherit; }
   .nav-links a::after { display: none; }
   .nav-links a:hover { background: var(--cream); }
   .nav-cta .btn { display: none; }
+  .nav-links .nav-account { display: list-item; border-top: 1px solid var(--line); padding-top: 4px; }
+  .nav-links .nav-account a { display: flex; align-items: center; gap: 10px; }
 }
 
 /* ---------- Image slots (your photos drop in here; a tidy placeholder shows until then) ---------- */

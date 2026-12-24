@@ -10,6 +10,8 @@ export const Book = (p: P) => (<svg viewBox="0 0 24 24" {...stroke} aria-hidden=
 export const Notes = (p: P) => (<svg viewBox="0 0 24 24" {...stroke} aria-hidden="true" {...p}><rect x="5" y="3.5" width="14" height="17" rx="2.5" /><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4" /></svg>);
 export const Cap = (p: P) => (<svg viewBox="0 0 24 24" {...stroke} aria-hidden="true" {...p}><path d="M2 9l10-5 10 5-10 5z" /><path d="M6 11.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-4.5" /><path d="M22 9v6" /></svg>);
 
+export const Person = (p: P) => (<svg viewBox="0 0 24 24" {...stroke} aria-hidden="true" {...p}><circle cx="12" cy="8" r="4" /><path d="M4 20.5c1.2-3.8 4.3-5.5 8-5.5s6.8 1.7 8 5.5" /></svg>);
+
 export const Logo = (p: P) => (
   <svg viewBox="0 0 40 40" aria-hidden="true" {...p}>
     <path d="M3 12l9-4v24l-9 4z" fill="#2f8fd6" /><path d="M12 8l9 4v24l-9-4z" fill="#58b6ee" /><path d="M21 12l9-4v24l-9 4z" fill="#2f8fd6" />
