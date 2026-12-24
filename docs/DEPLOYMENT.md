@@ -112,3 +112,9 @@ In Neon Auth, add the site's address as a trusted domain. The site forwards `/ne
 
 Endpoints, all needing `Authorization: Bearer <token>`: `GET /v1/me`, `PUT /v1/me/survey`,
 `PUT /v1/me/progress`, `DELETE /v1/me`.
+
+### Admin page
+
+Set `ADMIN_EMAILS` on Render (comma separated). Those people, once signed in with a confirmed email, can
+add, edit, hide and delete opportunities and mentorship programmes at `/admin`. Roadmap pages still take
+their leads from the knowledge base files.

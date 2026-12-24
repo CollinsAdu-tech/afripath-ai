@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+import uuid
 from contextlib import contextmanager
 from typing import Any, Iterator
 
@@ -23,6 +24,15 @@ SCHEMA = (
          updated_at timestamptz NOT NULL DEFAULT now(),
          PRIMARY KEY (user_id, career_id)
        )""",
+    """CREATE TABLE IF NOT EXISTS site_content (
+         id         uuid PRIMARY KEY,
+         kind       text NOT NULL,
+         data       jsonb NOT NULL,
+         visible    boolean NOT NULL DEFAULT true,
+         created_at timestamptz NOT NULL DEFAULT now(),
+         updated_at timestamptz NOT NULL DEFAULT now()
+       )""",
+    "CREATE TABLE IF NOT EXISTS site_seeded (kind text PRIMARY KEY)",
 )
 
 
@@ -74,3 +84,37 @@ class Store:
         with self._connect() as c:
             c.execute("DELETE FROM roadmap_progress WHERE user_id = %s", (user_id,))
             c.execute("DELETE FROM student_survey WHERE user_id = %s", (user_id,))
+
+    def verified_email(self, user_id: str) -> str | None:
+        """The email Neon Auth holds for this user, only if the provider confirmed it."""
+        with self._connect() as c:
+            row = c.execute('SELECT email, "emailVerified" FROM neon_auth."user" WHERE id::text = %s', (user_id,)).fetchone()
+        return row[0].lower() if row and row[1] and row[0] else None
+
+    def seed_content(self, kind: str, items: list[dict]) -> None:
+        """Copies the starting items in once. Deleting them later does not bring them back."""
+        with self._connect() as c:
+            if c.execute("INSERT INTO site_seeded (kind) VALUES (%s) ON CONFLICT DO NOTHING", (kind,)).rowcount:
+                for data in items:
+                    c.execute("INSERT INTO site_content (id, kind, data) VALUES (%s, %s, %s)", (uuid.uuid4(), kind, Jsonb(data)))
+
+    def list_content(self, include_hidden: bool) -> list[dict]:
+        with self._connect() as c:
+            rows = c.execute(
+                "SELECT id, kind, data, visible FROM site_content WHERE visible OR %s ORDER BY created_at DESC, data->>'title'",
+                (include_hidden,),
+            ).fetchall()
+        return [{**data, "id": str(ident), "kind": kind, "visible": visible} for ident, kind, data, visible in rows]
+
+    def add_content(self, ident: str, kind: str, data: dict, visible: bool) -> None:
+        with self._connect() as c:
+            c.execute("INSERT INTO site_content (id, kind, data, visible) VALUES (%s, %s, %s, %s)", (ident, kind, Jsonb(data), visible))
+
+    def update_content(self, ident: str, kind: str, data: dict, visible: bool) -> bool:
+        with self._connect() as c:
+            return c.execute("UPDATE site_content SET data = %s, visible = %s, updated_at = now() WHERE id = %s AND kind = %s",
+                             (Jsonb(data), visible, ident, kind)).rowcount > 0
+
+    def delete_content(self, ident: str, kind: str) -> bool:
+        with self._connect() as c:
+            return c.execute("DELETE FROM site_content WHERE id = %s AND kind = %s", (ident, kind)).rowcount > 0

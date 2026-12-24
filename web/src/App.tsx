@@ -1,5 +1,7 @@
 import { Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
+import { lazy, Suspense } from 'react';
+import { Spinner } from './components/ui';
 import { AboutPage } from './pages/AboutPage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
@@ -10,6 +12,9 @@ import { PrivacyPage } from './pages/PrivacyPage';
 import { ResultsPage } from './pages/ResultsPage';
 import { RoadmapPage } from './pages/RoadmapPage';
 import { SurveyPage } from './pages/SurveyPage';
+
+// Only the admin needs this, so visitors do not download it.
+const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
 
 export function App() {
   return (
@@ -22,6 +27,7 @@ export function App() {
         <Route path="opportunities" element={<OpportunitiesPage />} />
         <Route path="mentorship" element={<MentorshipPage />} />
         <Route path="about" element={<AboutPage />} />
+        <Route path="admin" element={<Suspense fallback={<Spinner label="Loading" />}><AdminPage /></Suspense>} />
         <Route path="login" element={<LoginPage />} />
         <Route path="privacy" element={<PrivacyPage />} />
         <Route path="*" element={<NotFoundPage />} />

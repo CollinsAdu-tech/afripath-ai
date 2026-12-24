@@ -220,7 +220,7 @@ def create_app(settings: Settings | None = None, engine: Engine | None = _UNSET,
     async def roadmaps(request: Request) -> Response:
         return JsonResponse(h.roadmaps(request.state.body))
 
-    register_accounts(app, JsonResponse, engine, verifier, store)
+    register_accounts(app, JsonResponse, engine, verifier, store, settings.admin_emails)
     return app
 
 

@@ -1,0 +1,64 @@
+"""Admin content: only the admin can change it, visitors only see what is visible."""
+
+import pytest
+
+from pathfinder.accounts.store import Store
+from pathfinder.api.app import create_app
+from pathfinder.api.settings import Settings
+from fastapi.testclient import TestClient
+
+from test_accounts import DB, needs_db, token, verifier
+
+pytestmark = needs_db
+
+
+@pytest.fixture
+def client():
+    store = Store(DB)
+    with store._connect() as c:
+        c.execute("CREATE SCHEMA IF NOT EXISTS neon_auth")
+        c.execute('CREATE TABLE IF NOT EXISTS neon_auth."user" (id text PRIMARY KEY, email text, "emailVerified" boolean)')
+        c.execute('DELETE FROM neon_auth."user"')
+        for row in (("boss", "Boss@Example.com", True), ("faker", "boss@example.com", False), ("student", "s@example.com", True)):
+            c.execute('INSERT INTO neon_auth."user" VALUES (%s, %s, %s)', row)
+        c.execute("DELETE FROM site_content")
+        c.execute("DELETE FROM site_seeded")
+    settings = Settings(log_requests=False, admin_emails=("boss@example.com",))
+    return TestClient(create_app(settings, verifier=verifier(), store=store))
+
+
+@pytest.mark.parametrize("who", ["student", "faker", "nobody"])
+def test_only_the_verified_admin_may_change_things(client, who):
+    for method, path in (("get", "/v1/admin/content"), ("post", "/v1/admin/content/mentorship")):
+        r = client.request(method, path, headers=token(who), **({"json": {"title": "x"}} if method == "post" else {}))
+        assert r.status_code == 403
+    assert client.get("/v1/admin/content").status_code == 401
+    assert client.get("/v1/me", headers=token(who)).json()["isAdmin"] is False
+
+
+def test_add_hide_edit_delete(client):
+    boss = token("boss")
+    assert client.get("/v1/me", headers=boss).json()["isAdmin"] is True
+    start = client.get("/v1/content").json()["opportunities"]
+    assert start and not any(o["verified"] for o in start)  # current leads carried over
+
+    r = client.post("/v1/admin/content/mentorship", headers=boss, json={"title": "Mentor A", "url": "https://a.example"})
+    ident = r.json()["id"]
+    assert [m["title"] for m in client.get("/v1/content").json()["mentorship"]] == ["Mentor A"]
+    client.put(f"/v1/admin/content/mentorship/{ident}", headers=boss, json={"title": "Mentor B", "visible": False})
+    assert client.get("/v1/content").json()["mentorship"] == []
+    assert client.get("/v1/admin/content", headers=boss).json()["mentorship"][0]["title"] == "Mentor B"
+    assert client.delete(f"/v1/admin/content/mentorship/{ident}", headers=boss).status_code == 200
+    assert client.delete(f"/v1/admin/content/mentorship/{ident}", headers=boss).status_code == 404
+
+    for o in start:  # deleted starting leads stay deleted
+        client.delete(f"/v1/admin/content/opportunity/{o['id']}", headers=boss)
+    assert client.get("/v1/content").json()["opportunities"] == []
+
+
+@pytest.mark.parametrize("bad", [
+    {}, {"title": "x", "url": "javascript:alert(1)"}, {"title": "x", "deadline": "2027-02-30"},
+    {"title": "x" * 201}, {"title": 5},
+])
+def test_bad_input_is_refused(client, bad):
+    assert client.post("/v1/admin/content/opportunity", headers=token("boss"), json=bad).status_code == 422

@@ -11,6 +11,7 @@ from fastapi import FastAPI, Request
 
 from ..api.errors import ApiError
 from ..engine import Engine
+from . import content
 from .auth import TokenVerifier
 from .store import Store
 
@@ -43,11 +44,23 @@ def _clean_profile(raw: Any) -> dict:
 
 
 def register(app: FastAPI, respond: Callable[[Any], Any], engine: Engine | None,
-             verifier: TokenVerifier | None, store: Store | None) -> None:
+             verifier: TokenVerifier | None, store: Store | None, admin_emails: tuple[str, ...] = ()) -> None:
+    def require_store() -> None:
+        if store is None:
+            raise ApiError(503, "ACCOUNTS_UNAVAILABLE", "Accounts are not available right now.")
+
     def student(request: Request) -> str:
-        if verifier is None or store is None:
+        require_store()
+        if verifier is None:
             raise ApiError(503, "ACCOUNTS_UNAVAILABLE", "Accounts are not available right now.")
         return verifier.user_id(request.headers.get("authorization"))
+
+    def is_admin(user_id: str) -> bool:
+        return bool(admin_emails) and db(store.verified_email, user_id) in admin_emails
+
+    def require_admin(request: Request) -> None:
+        if not is_admin(student(request)):
+            raise ApiError(403, "NOT_ALLOWED", "This page is for the site admin.")
 
     def body(request: Request) -> dict:
         value = request.state.body
@@ -66,7 +79,12 @@ def register(app: FastAPI, respond: Callable[[Any], Any], engine: Engine | None,
     @app.get("/v1/me", include_in_schema=False)
     def get_me(request: Request):
         uid = student(request)
-        return respond(db(store.load, uid))
+        data = db(store.load, uid)
+        try:
+            data["isAdmin"] = is_admin(uid)
+        except ApiError:
+            data["isAdmin"] = False  # saved data still loads if the admin lookup fails
+        return respond(data)
 
     @app.put("/v1/me/survey", include_in_schema=False)
     def put_survey(request: Request):
@@ -100,3 +118,5 @@ def register(app: FastAPI, respond: Callable[[Any], Any], engine: Engine | None,
         uid = student(request)
         db(store.delete, uid)
         return respond({"deleted": True})
+
+    content.register(app, respond, engine, store, require_store, require_admin, db)

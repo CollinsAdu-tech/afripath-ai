@@ -14,5 +14,7 @@ services:
         sync: false   # secret: the Neon connection string
       - key: NEON_AUTH_URL
         sync: false   # the Auth URL from Neon
+      - key: ADMIN_EMAILS
+        sync: false   # who may open /admin, comma separated
       - key: CORS_ALLOWED_ORIGINS
         sync: false   # set to your front-end URL, e.g. https://afripath-ai.<you>.workers.dev

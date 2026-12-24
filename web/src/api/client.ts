@@ -105,7 +105,26 @@ async function call<T>(method: Method, path: string, body?: unknown, outer?: Abo
 export interface SavedData {
   survey: { profile: StudentProfile; updatedAt: string } | null;
   progress: Record<string, string[]>;
+  isAdmin?: boolean;
 }
+
+export type Kind = 'opportunity' | 'mentorship';
+export interface Opportunity { id: string; visible: boolean; title: string; type: string; url: string; description: string; eligibility: string; deadline: string; careerId: string; verified: boolean }
+export interface Mentorship { id: string; visible: boolean; title: string; organisation: string; helpsWith: string; url: string; description: string }
+export interface Content { opportunities: Opportunity[]; mentorship: Mentorship[] }
+export type Draft = Record<string, string | boolean>;
+
+/** What visitors see. */
+export const loadContent = (signal?: AbortSignal) => call<Content>('GET', '/v1/content', undefined, signal);
+
+/** Admin only: the server checks the account on every call. */
+export const admin = {
+  list: (token: string) => call<Content>('GET', '/v1/admin/content', undefined, undefined, token),
+  // Not retried: a repeat could add the same item twice.
+  add: (token: string, kind: Kind, item: Draft) => once<{ id: string }>('POST', `/v1/admin/content/${kind}`, item, undefined, token),
+  change: (token: string, kind: Kind, id: string, item: Draft) => call<{ saved: boolean }>('PUT', `/v1/admin/content/${kind}/${id}`, item, undefined, token),
+  remove: (token: string, kind: Kind, id: string) => once<{ deleted: boolean }>('DELETE', `/v1/admin/content/${kind}/${id}`, undefined, undefined, token),
+};
 
 /** The signed-in student's own data. `token` is the short-lived login token. */
 export const account = {

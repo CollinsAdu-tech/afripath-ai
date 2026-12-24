@@ -84,6 +84,6 @@ def test_save_retake_isolation_and_delete():
     assert c.get("/v1/me", headers=a).json()["progress"] == {career: ["r1", "r2"]}
     assert c.put("/v1/me/progress", headers=a, json={"careerId": "career_nope", "done": []}).status_code == 404
 
-    assert c.get("/v1/me", headers=b).json() == {"survey": None, "progress": {}}  # only your own data
+    assert c.get("/v1/me", headers=b).json() == {"survey": None, "progress": {}, "isAdmin": False}  # only your own data
     assert c.delete("/v1/me", headers=a).status_code == 200
-    assert c.get("/v1/me", headers=a).json() == {"survey": None, "progress": {}}
+    assert c.get("/v1/me", headers=a).json() == {"survey": None, "progress": {}, "isAdmin": False}

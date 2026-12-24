@@ -33,6 +33,7 @@ class Settings:
     enable_docs: bool = True
     database_url: str | None = field(default=None, repr=False)  # secret; accounts are off without it
     neon_auth_url: str | None = None
+    admin_emails: tuple[str, ...] = ()
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
@@ -48,4 +49,5 @@ class Settings:
             enable_docs=env.get("ENABLE_DOCS") != "false",
             database_url=(env.get("DATABASE_URL") or "").strip() or None,
             neon_auth_url=(env.get("NEON_AUTH_URL") or "").strip() or None,
+            admin_emails=tuple(e.strip().lower() for e in (env.get("ADMIN_EMAILS") or "").split(",") if e.strip()),
         )

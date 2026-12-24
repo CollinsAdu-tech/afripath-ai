@@ -6,7 +6,7 @@ import { LinkButton, Reveal, Spinner } from '../components/ui';
 import { useTitle } from '../lib/useTitle';
 
 export function LoginPage() {
-  const { status, user, problem, signIn, signOut, deleteData } = useAccount();
+  const { status, user, problem, isAdmin, signIn, signOut, deleteData } = useAccount();
   const [confirming, setConfirming] = useState(false);
   const signedIn = status === 'signedIn';
   useTitle(signedIn ? 'Your profile' : 'Login');
@@ -27,6 +27,7 @@ export function LoginPage() {
           {signedIn && user && (
             <>
               <p>Signed in as <b>{user.name || user.email}</b><br /><span className="small">{user.email}</span></p>
+              {isAdmin && <p><LinkButton to="/admin" arrow>Open the admin page</LinkButton></p>}
               <p><LinkButton to="/results" variant="primary" arrow>See my matches</LinkButton></p>
               <p><button className="btn" type="button" onClick={() => void signOut()}>Sign out</button></p>
               {!confirming

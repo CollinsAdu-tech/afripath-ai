@@ -71,14 +71,18 @@ function StageCard({ s, done, onToggle }: { s: Stage; done: Set<string>; onToggl
   );
 }
 
-export function LeadCard({ o, careerTitle, index = 0 }: { o: OpportunityLead; careerTitle?: string; index?: number }) {
+type LeadExtra = { careerTitle?: string; verified?: boolean; description?: string; deadline?: string };
+
+export function LeadCard({ o, careerTitle, verified, description, deadline, index = 0 }: { o: OpportunityLead; index?: number } & LeadExtra) {
   return (
     <Reveal as="article" delay={(index % 3) * 0.07} className="panel lead">
-      <Pill tone="peach">Unverified lead</Pill>
+      {verified ? <Pill tone="lime">Checked by AfriPath</Pill> : <Pill tone="peach">Unverified lead</Pill>}
       <h3><ExtLink url={o.url} className="res-link">{o.title}</ExtLink></h3>
       {(careerTitle || o.type) && <p className="small">{[careerTitle, words(o.type)].filter(Boolean).join(' · ')}</p>}
+      {description && <p className="small">{description}</p>}
       {o.eligibility && <p className="small">{o.eligibility}</p>}
-      <p className="flag">{o.statusNote}</p>
+      {deadline && <p className="small"><b>Deadline:</b> {deadline}</p>}
+      {o.statusNote && <p className="flag">{o.statusNote}</p>}
     </Reveal>
   );
 }
@@ -149,9 +153,9 @@ export function RoadmapView({ plan, done, onToggle }: { plan: RoadmapResponse; d
   );
 }
 
-export function LeadsGrid({ leads }: { leads: { lead: OpportunityLead; careerTitle: string }[] }) {
-  if (!leads.length) return <div className="notice">No leads could be loaded right now.</div>;
-  return <div className="grid-3">{leads.map(({ lead, careerTitle }, i) => <LeadCard key={lead.opportunityId} o={lead} careerTitle={careerTitle} index={i} />)}</div>;
+export function LeadsGrid({ leads }: { leads: ({ lead: OpportunityLead } & LeadExtra)[] }) {
+  if (!leads.length) return <div className="notice">No leads to show right now.</div>;
+  return <div className="grid-3">{leads.map(({ lead, ...extra }, i) => <LeadCard key={lead.opportunityId} o={lead} {...extra} index={i} />)}</div>;
 }
 
 export { GRID_PANEL };
