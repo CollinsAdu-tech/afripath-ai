@@ -455,3 +455,13 @@ ul.plain { list-style: none; padding-left: 0 !important; }
 .wake-dot { flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--lime); animation: wake-pulse 1.2s ease-in-out infinite; }
 @keyframes wake-pulse { 0%, 100% { transform: scale(.7); opacity: .6; } 50% { transform: scale(1.1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .wake-dot { animation: none; } }
+
+.founder { display: grid; grid-template-columns: minmax(0, 340px) 1fr; background: #fff; border: 1px solid var(--line); border-radius: 28px; overflow: hidden; }
+.founder-photo { background: var(--peach); display: flex; align-items: flex-end; justify-content: center; padding: 28px 24px 0; }
+.founder-photo img { display: block; width: 100%; max-width: 300px; height: auto; }
+.founder-text { padding: clamp(24px, 3.5vw, 56px); align-self: center; }
+.founder-text h2 { margin: 16px 0 8px; }
+.founder-text p { margin: 0 0 14px; max-width: 52ch; }
+.founder-text p:last-child { margin-bottom: 0; }
+.founder-text .founder-title { font-weight: 600; color: var(--ink); font-size: 1.15em; }
+@media (max-width: 720px) { .founder { grid-template-columns: 1fr; } }

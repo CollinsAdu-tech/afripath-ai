@@ -47,6 +47,18 @@ export function AboutPage() {
         <Reveal as="p" delay={0.1} className="lead">It takes about five minutes.</Reveal>
         <Reveal delay={0.18} style={{ marginTop: 28 }}><LinkButton to="/afripath-ai" variant="primary" size="lg" arrow>Take the survey</LinkButton></Reveal>
       </div></section>
+      <section className="section" style={{ paddingTop: 0 }} aria-labelledby="founder-name"><div className="wrap">
+        <Reveal as="article" className="founder">
+          <div className="founder-photo"><img src="/img/founder.webp" alt="Collins Adu, founder of AfriPath AI" width={349} height={490} loading="lazy" /></div>
+          <div className="founder-text">
+            <span className="pill pill--lime">Founder</span>
+            <h2 id="founder-name" className="display h-lg">Collins Adu</h2>
+            <p className="founder-title">Aspiring Educationalist and Technology Advocate</p>
+            <p>I want to use technology to expand access to education, opportunity and career guidance.</p>
+            <p>I also want to understand how children learn, and how to help them make the most of their potential.</p>
+          </div>
+        </Reveal>
+      </div></section>
     </>
   );
 }
