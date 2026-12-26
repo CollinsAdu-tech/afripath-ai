@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { admin, api, type Content, type Draft, type Kind, type Mentorship, type Opportunity } from '../api/client';
+import { admin, api, type Content, type Draft, type Kind, type Mentorship, type Opportunity, type Review } from '../api/client';
 import { useAccount } from '../account/AccountContext';
 import { LinkButton, Spinner } from '../components/ui';
 import { useTitle } from '../lib/useTitle';
 import '../admin.css';
 
-type Item = Opportunity | Mentorship;
+type Item = Opportunity | Mentorship | Review;
 type Field = { name: string; label: string; type?: 'textarea' | 'url' | 'date' | 'type' | 'career'; hint?: string; required?: boolean };
 
 const TYPES = ['Scholarship', 'Internship', 'Summer programme', 'Certification', 'Grant', 'Competition', 'Other'];
@@ -32,6 +32,14 @@ const KINDS: Record<Kind, { list: keyof Content; tab: string; one: string; field
       { name: 'description', label: 'Short description', type: 'textarea' },
     ],
   },
+  review: {
+    list: 'reviews', tab: 'Reviews', one: 'review',
+    fields: [
+      { name: 'title', label: 'Student name', required: true, hint: 'A first name is enough' },
+      { name: 'detail', label: 'School or level', hint: 'Optional, for example "SHS graduate, Kumasi"' },
+      { name: 'quote', label: 'What they said', type: 'textarea', required: true, hint: 'Use their own words (up to 600 characters)' },
+    ],
+  },
 };
 
 const toDraft = (kind: Kind, item?: Item): Draft => {
@@ -39,6 +47,7 @@ const toDraft = (kind: Kind, item?: Item): Draft => {
   const draft: Draft = { visible: item ? item.visible : true };
   for (const f of KINDS[kind].fields) draft[f.name] = String(source[f.name] ?? '');
   if (kind === 'opportunity') draft.verified = source.verified === true;
+  if (kind === 'review') draft.consent = source.consent === true;
   return draft;
 };
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong. Please try again.');
@@ -78,6 +87,7 @@ function Editor({ kind, item, careers, onClose, onSave }: { kind: Kind; item?: I
             );
           })}
           {kind === 'opportunity' && <label className="adm-check"><input type="checkbox" checked={draft.verified === true} onChange={(e) => set('verified', e.target.checked)} />I have checked this on the official page</label>}
+          {kind === 'review' && <label className="adm-check"><input type="checkbox" checked={draft.consent === true} onChange={(e) => set('consent', e.target.checked)} />The student agreed to have this published</label>}
           <label className="adm-check"><input type="checkbox" checked={draft.visible === true} onChange={(e) => set('visible', e.target.checked)} />Show on the website</label>
         </div>
         {error && <p className="notice" role="alert">{error}</p>}
@@ -129,6 +139,7 @@ function Dashboard() {
   const shown = items.filter((i) => Object.values(i).join(' ').toLowerCase().includes(query.trim().toLowerCase()));
   const subtitle = (i: Item) => ('type' in i
     ? [i.type, careerName.get(i.careerId), i.deadline && `Deadline ${i.deadline}`]
+    : 'quote' in i ? [i.detail, i.quote]
     : [i.organisation, i.helpsWith]).filter(Boolean).join(' · ');
 
   return (

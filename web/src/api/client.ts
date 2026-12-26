@@ -108,10 +108,11 @@ export interface SavedData {
   isAdmin?: boolean;
 }
 
-export type Kind = 'opportunity' | 'mentorship';
+export type Kind = 'opportunity' | 'mentorship' | 'review';
 export interface Opportunity { id: string; visible: boolean; title: string; type: string; url: string; description: string; eligibility: string; deadline: string; careerId: string; verified: boolean }
 export interface Mentorship { id: string; visible: boolean; title: string; organisation: string; helpsWith: string; url: string; description: string }
-export interface Content { opportunities: Opportunity[]; mentorship: Mentorship[] }
+export interface Review { id: string; visible: boolean; title: string; detail: string; quote: string; consent: boolean }
+export interface Content { opportunities: Opportunity[]; mentorship: Mentorship[]; reviews: Review[] }
 export type Draft = Record<string, string | boolean>;
 
 /** What visitors see. */

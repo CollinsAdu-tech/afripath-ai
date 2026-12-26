@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as auth from '../account/auth';
 import { AccountProvider } from '../account/AccountContext';
+import { HomePage } from '../pages/HomePage';
 import { AdminPage } from '../pages/AdminPage';
 import { MentorshipPage } from '../pages/MentorshipPage';
 import { AnswersProvider } from '../survey/AnswersContext';
@@ -11,6 +12,7 @@ import { AnswersProvider } from '../survey/AnswersContext';
 vi.mock('../account/auth', () => ({ getSession: vi.fn(), signInWithGoogle: vi.fn(), signOut: vi.fn() }));
 
 const item = { id: 'i1', visible: true, title: 'Mentor A', organisation: 'Org', helpsWith: 'Careers', url: 'https://a.example', description: '' };
+let reviews: object[] = [];
 let calls: { method: string; path: string; body?: Record<string, unknown> }[] = [];
 
 function server(isAdmin: boolean) {
@@ -19,7 +21,7 @@ function server(isAdmin: boolean) {
   vi.stubGlobal('fetch', vi.fn(async (path: string, init: RequestInit) => {
     calls.push({ method: init.method!, path, body: init.body ? JSON.parse(String(init.body)) : undefined });
     const data = path === '/v1/me' ? { survey: null, progress: {}, isAdmin }
-      : path.endsWith('/content') ? { opportunities: [], mentorship: [item] }
+      : path.endsWith('/content') ? { opportunities: [], mentorship: [item], reviews }
         : path.endsWith('/careers') ? { careers: [] } : { saved: true, id: 'i2' };
     return new Response(JSON.stringify(data), { status: 200 });
   }));
@@ -51,6 +53,14 @@ describe('admin page', () => {
     expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
     await userEvent.click(screen.getByRole('button', { name: 'Yes, delete' }));
     await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true));
+  });
+
+  it('shows reviews on the home page only when there are some', async () => {
+    server(false);
+    reviews = [{ id: 'r1', visible: true, title: 'Test Student', detail: 'SHS', quote: 'Sample words', consent: true }];
+    open(<HomePage />);
+    expect(await screen.findByText('Sample words')).toBeInTheDocument();
+    reviews = [];
   });
 
   it('lists programmes on the public mentorship page', async () => {

@@ -62,3 +62,15 @@ def test_add_hide_edit_delete(client):
 ])
 def test_bad_input_is_refused(client, bad):
     assert client.post("/v1/admin/content/opportunity", headers=token("boss"), json=bad).status_code == 422
+
+
+def test_a_review_needs_permission_before_it_is_shown(client):
+    boss, path = token("boss"), "/v1/admin/content/review"
+    review = {"title": "Test Student", "quote": "Sample words"}
+    assert client.post(path, headers=token("student"), json=review).status_code == 403
+    assert client.post(path, headers=boss, json=review).status_code == 422  # no consent
+    assert client.post(path, headers=boss, json={"title": "x", "consent": True}).status_code == 422  # no words
+    assert client.post(path, headers=boss, json={**review, "visible": False}).status_code == 200
+    assert client.get("/v1/content").json()["reviews"] == []
+    assert client.post(path, headers=boss, json={**review, "consent": True}).status_code == 200
+    assert [r["quote"] for r in client.get("/v1/content").json()["reviews"]] == ["Sample words"]

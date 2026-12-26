@@ -1,4 +1,4 @@
-"""Opportunities and mentorship programmes: public to read, editable only by an admin."""
+"""Opportunities, mentorship programmes and student reviews: public to read, editable only by an admin."""
 
 from __future__ import annotations
 
@@ -13,11 +13,13 @@ from fastapi import FastAPI, Request
 from ..api.errors import ApiError
 from ..engine import Engine
 
-KINDS = ("opportunity", "mentorship")
+KINDS = ("opportunity", "mentorship", "review")
 # field -> longest value allowed
 TEXT_FIELDS = {
     "opportunity": {"title": 200, "type": 60, "url": 500, "description": 2000, "eligibility": 1000, "deadline": 10, "careerId": 80},
     "mentorship": {"title": 200, "organisation": 200, "helpsWith": 300, "url": 500, "description": 2000},
+    # "title" is the student's name, as for the other kinds.
+    "review": {"title": 100, "detail": 150, "quote": 600},
 }
 
 
@@ -41,8 +43,8 @@ def clean_item(kind: str, raw: Any, engine: Engine | None) -> tuple[dict, bool]:
             raise _invalid(f'"{name}" is too long (at most {limit} characters).')
         data[name] = value
     if not data["title"]:
-        raise _invalid("Add a title.")
-    if data["url"]:
+        raise _invalid("Add the student's name." if kind == "review" else "Add a title.")
+    if data.get("url"):
         parts = urlsplit(data["url"])
         # Only web links: a "javascript:" link would run code in a visitor's browser.
         if parts.scheme not in ("http", "https") or not parts.netloc:
@@ -58,7 +60,14 @@ def clean_item(kind: str, raw: Any, engine: Engine | None) -> tuple[dict, bool]:
         if data["careerId"] and engine is not None:
             engine.get_career(data["careerId"])
         data["verified"] = raw.get("verified") is True
-    return data, raw.get("visible") is not False
+    visible = raw.get("visible") is not False
+    if kind == "review":
+        if not data["quote"]:
+            raise _invalid("Add what the student said.")
+        data["consent"] = raw.get("consent") is True
+        if visible and not data["consent"]:
+            raise _invalid("Get the student's permission before showing their review.")
+    return data, visible
 
 
 def starting_opportunities(engine: Engine) -> list[dict]:
@@ -85,7 +94,7 @@ def register(app: FastAPI, respond: Callable[[Any], Any], engine: Engine | None,
         def of(kind: str) -> list[dict]:
             return [{k: v for k, v in i.items() if k != "kind"} for i in items if i["kind"] == kind]
 
-        return {"opportunities": of("opportunity"), "mentorship": of("mentorship")}
+        return {"opportunities": of("opportunity"), "mentorship": of("mentorship"), "reviews": of("review")}
 
     def payload(request: Request) -> dict:
         value = request.state.body

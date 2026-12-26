@@ -1,4 +1,4 @@
-import { api } from '../api/client';
+import { api, loadContent } from '../api/client';
 import { Faq } from '../components/Faq';
 import { Arrow, Book, Cap, Check, Notebook, Notes, Pencil, Trail } from '../components/Icons';
 import { Cut, Photo } from '../components/Photo';
@@ -40,6 +40,9 @@ const ASSURE = [
 
 export function HomePage() {
   useTitle();
+  const content = useAsync(loadContent, 'reviews');
+  // Only reviews added on the admin page are shown; with none, the whole section stays hidden.
+  const reviews = content.status === 'ready' ? content.data.reviews ?? [] : [];
   const health = useAsync((s) => api.health(s), 'health');
   const counts = health.status === 'ready' ? health.data.knowledgeBase?.counts : undefined;
   // Only real numbers from the engine are shown; if it is unreachable these tiles stay hidden.
@@ -116,6 +119,20 @@ export function HomePage() {
           <Reveal delay={0.24}><LinkButton to="/opportunities" variant="ink" arrow>Explore opportunities</LinkButton></Reveal>
         </div>
       </div></section>
+
+      {reviews.length > 0 && (
+        <section className="section reviews" aria-labelledby="reviews-title" style={{ paddingBottom: 0 }}><div className="wrap">
+          <h2 id="reviews-title" className="display h-lg center">What students <Accent>say</Accent></h2>
+          <div className="reviews-list">
+            {reviews.map((r) => (
+              <figure key={r.id} className="panel review">
+                <blockquote>{r.quote}</blockquote>
+                <figcaption><b>{r.title}</b>{r.detail && <span>{r.detail}</span>}</figcaption>
+              </figure>
+            ))}
+          </div>
+        </div></section>
+      )}
 
       <section className="section"><div className="wrap">
         <Reveal as="h2" className="display h-lg center" style={{ maxWidth: '13ch', marginInline: 'auto' }}>Check Out, some <Accent>surprises</Accent></Reveal>
