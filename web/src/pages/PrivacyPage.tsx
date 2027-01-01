@@ -16,7 +16,7 @@ export function PrivacyPage() {
         <p>On the <a href="/login">account page</a> you can delete your saved answers, matches and ticks at any time. This does not remove the sign-in record itself (name and email).</p>
         <p>If you are under 18, ask a parent or guardian before signing in.</p>
         <h2>If you send feedback</h2>
-        <p>The Feedback page saves your message, the time you sent it and your name if you choose to give one. Only the site admin can read it. It is not linked to your sign-in or survey answers.</p>
+        <p>The Feedback page saves your message, the time you sent it and your name if you choose to give one. Only the site's admins can read it. It is not linked to your sign-in or survey answers.</p>
         <h2>What stays in your browser</h2>
         <ul><li>Your survey answers are kept in this browser tab only, so you can go back and change them. They are cleared when you close the tab.</li><li>Roadmap ticks are saved in this browser so they are still there when you return. Signing out clears answers and ticks from this browser.</li></ul>
         <p>We use no analytics. A cookie is used only to keep you signed in.</p>

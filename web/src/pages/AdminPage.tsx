@@ -4,6 +4,7 @@ import { useAccount } from '../account/AccountContext';
 import { LinkButton, Spinner } from '../components/ui';
 import { useTitle } from '../lib/useTitle';
 import { FeedbackInbox } from './FeedbackInbox';
+import { ActivityLog, AREA_NAMES, Team } from './TeamAdmin';
 import '../admin.css';
 
 type Item = Opportunity | Mentorship | Review;
@@ -98,11 +99,11 @@ function Editor({ kind, item, careers, onClose, onSave }: { kind: Kind; item?: I
   );
 }
 
-function Dashboard() {
-  const { token } = useAccount();
+function Dashboard({ kinds }: { kinds: Kind[] }) {
+  const { token, access } = useAccount();
   const [content, setContent] = useState<Content | null>(null);
   const [careers, setCareers] = useState<[string, string][]>([]);
-  const [kind, setKind] = useState<Kind>('opportunity');
+  const [kind, setKind] = useState<Kind>(kinds[0] ?? 'opportunity');
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<{ item?: Item } | null>(null);
   const [deleting, setDeleting] = useState('');
@@ -152,7 +153,7 @@ function Dashboard() {
       </div>
       <div className="adm-bar">
         <div className="adm-tabs" role="group" aria-label="Content type">
-          {(Object.keys(KINDS) as Kind[]).map((k) => <button key={k} type="button" aria-pressed={k === kind} onClick={() => { setKind(k); setQuery(''); setDeleting(''); }}>{KINDS[k].tab}</button>)}
+          {kinds.map((k) => <button key={k} type="button" aria-pressed={k === kind} onClick={() => { setKind(k); setQuery(''); setDeleting(''); }}>{KINDS[k].tab}</button>)}
         </div>
         <input type="search" aria-label="Search" placeholder="Search…" value={query} onChange={(e) => setQuery(e.target.value)} />
         <button type="button" className="btn btn--primary" onClick={() => setEditing({})}>+ Add {meta.one}</button>
@@ -179,7 +180,7 @@ function Dashboard() {
                 <>
                   <button type="button" onClick={() => setEditing({ item: i })}>Edit</button>
                   <button type="button" onClick={() => void run((t) => admin.change(t, kind, i.id, { ...toDraft(kind, i), visible: !i.visible }))}>{i.visible ? 'Hide' : 'Show'}</button>
-                  <button type="button" className="danger" onClick={() => setDeleting(i.id)}>Delete</button>
+                  {access.canDelete && <button type="button" className="danger" onClick={() => setDeleting(i.id)}>Delete</button>}
                 </>
               )}
             </div>
@@ -191,8 +192,37 @@ function Dashboard() {
   );
 }
 
+type View = 'content' | 'feedback' | 'team' | 'activity';
+
+function Workspace() {
+  const { access } = useAccount();
+  const kinds = (Object.keys(KINDS) as Kind[]).filter((k) => access.areas.includes(k));
+  const views: [View, string, boolean][] = [
+    ['content', 'Website content', kinds.length > 0],
+    ['feedback', 'Feedback inbox', access.areas.includes('feedback')],
+    ['team', 'Team', access.isOwner],
+    ['activity', 'Activity', access.isOwner],
+  ];
+  const allowed = views.filter((v) => v[2]);
+  const [chosen, setView] = useState<View>('content');
+  const view = allowed.some((v) => v[0] === chosen) ? chosen : allowed[0]?.[0];
+  return (
+    <>
+      <p className="adm-role">{access.isOwner ? 'You are the owner.' : `Co-admin. You can manage: ${access.areas.map((a) => AREA_NAMES[a]).join(', ')}.`}</p>
+      {allowed.length > 1 && (
+        <div className="adm-tabs adm-views" role="group" aria-label="Admin section">
+          {allowed.map(([id, label]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>)}
+        </div>
+      )}
+      {view === 'content' && <Dashboard kinds={kinds} />}
+      {view === 'feedback' && <FeedbackInbox />}
+      {view === 'team' && <Team />}
+      {view === 'activity' && <ActivityLog />}
+    </>
+  );
+}
+
 export function AdminPage() {
-  const [view, setView] = useState<'content' | 'feedback'>('content');
   const { status, isAdmin } = useAccount();
   useTitle('Admin');
   return (
@@ -206,15 +236,7 @@ export function AdminPage() {
           <p><LinkButton to="/login">{status === 'signedOut' ? 'Sign in' : 'Your profile'}</LinkButton></p>
         </div>
       )}
-      {status === 'signedIn' && isAdmin && (
-        <>
-          <div className="adm-tabs adm-views" role="group" aria-label="Admin section">
-            <button type="button" aria-pressed={view === 'content'} onClick={() => setView('content')}>Website content</button>
-            <button type="button" aria-pressed={view === 'feedback'} onClick={() => setView('feedback')}>Feedback inbox</button>
-          </div>
-          {view === 'content' ? <Dashboard /> : <FeedbackInbox />}
-        </>
-      )}
+      {status === 'signedIn' && isAdmin && <Workspace />}
     </section>
   );
 }

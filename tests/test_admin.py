@@ -23,6 +23,8 @@ def client():
             c.execute('INSERT INTO neon_auth."user" VALUES (%s, %s, %s)', row)
         c.execute("DELETE FROM site_content")
         c.execute("DELETE FROM site_seeded")
+        c.execute("DELETE FROM site_admins")
+        c.execute("DELETE FROM site_activity")
     settings = Settings(log_requests=False, admin_emails=("boss@example.com",))
     return TestClient(create_app(settings, verifier=verifier(), store=store))
 
@@ -92,3 +94,30 @@ def test_anyone_can_send_feedback_but_only_the_admin_reads_it(client, monkeypatc
     monkeypatch.setattr(feedback, "HOURLY_LIMIT", 1)
     assert client.post("/v1/feedback", json={"message": "again"}).status_code == 429
     assert client.delete(f"/v1/admin/feedback/{items[0]['id']}", headers=token("boss")).status_code == 200
+
+
+def test_co_admin_is_limited_to_what_the_owner_gave(client):
+    boss, helper = token("boss"), token("student")
+    who = {"email": "S@example.com", "name": "Test Helper", "areas": ["mentorship"]}
+    assert client.post("/v1/admin/team", headers=helper, json=who).status_code == 403
+    assert client.post("/v1/admin/team", headers=boss, json={**who, "areas": []}).status_code == 422
+    assert client.post("/v1/admin/team", headers=boss, json={**who, "email": "boss@example.com"}).status_code == 422
+    assert client.post("/v1/admin/team", headers=boss, json=who).status_code == 200
+
+    me = client.get("/v1/me", headers=helper).json()
+    assert (me["isAdmin"], me["isOwner"], me["areas"], me["canDelete"]) == (True, False, ["mentorship"], False)
+    ident = client.post("/v1/admin/content/mentorship", headers=helper, json={"title": "Mentor A"}).json()["id"]
+    assert client.put(f"/v1/admin/content/mentorship/{ident}", headers=helper, json={"title": "Mentor B"}).status_code == 200
+    assert client.delete(f"/v1/admin/content/mentorship/{ident}", headers=helper).status_code == 403
+    assert client.post("/v1/admin/content/opportunity", headers=helper, json={"title": "x"}).status_code == 403
+    assert client.get("/v1/admin/content", headers=helper).json()["opportunities"] == []
+    for path in ("/v1/admin/feedback", "/v1/admin/team", "/v1/admin/activity"):
+        assert client.get(path, headers=helper).status_code == 403
+
+    log = client.get("/v1/admin/activity", headers=boss).json()["activity"]
+    assert [(a["name"], a["action"]) for a in log] == [("Test Helper", "edited"), ("Test Helper", "added"), ("Owner", "added")]
+    assert {"field": "title", "from": "Mentor A", "to": "Mentor B"} in log[0]["changes"]
+
+    member = client.get("/v1/admin/team", headers=boss).json()["members"][0]["id"]
+    assert client.delete(f"/v1/admin/team/{member}", headers=boss).status_code == 200
+    assert client.get("/v1/admin/content", headers=helper).status_code == 403

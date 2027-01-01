@@ -6,7 +6,7 @@ import { Spinner } from '../components/ui';
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong. Please try again.');
 
 export function FeedbackInbox() {
-  const { token } = useAccount();
+  const { token, access } = useAccount();
   const [items, setItems] = useState<Feedback[] | null>(null);
   const [deleting, setDeleting] = useState('');
   const [error, setError] = useState('');
@@ -41,7 +41,7 @@ export function FeedbackInbox() {
                   <button type="button" className="danger" onClick={() => void remove(f.id)}>Yes, delete</button>
                   <button type="button" onClick={() => setDeleting('')}>Keep</button>
                 </>
-              ) : <button type="button" className="danger" onClick={() => setDeleting(f.id)}>Delete</button>}
+              ) : access.canDelete && <button type="button" className="danger" onClick={() => setDeleting(f.id)}>Delete</button>}
             </div>
           </li>
         ))}

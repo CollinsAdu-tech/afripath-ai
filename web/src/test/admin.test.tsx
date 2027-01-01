@@ -16,12 +16,14 @@ const item = { id: 'i1', visible: true, title: 'Mentor A', organisation: 'Org', 
 let reviews: object[] = [];
 let calls: { method: string; path: string; body?: Record<string, unknown> }[] = [];
 
+const OWNER = { isOwner: true, areas: ['opportunity', 'mentorship', 'review', 'feedback'], canDelete: true };
+let rights: object = OWNER;
 function server(isAdmin: boolean) {
   calls = [];
   vi.mocked(auth.getSession).mockResolvedValue({ token: 'a.b.c', user: { id: 'u1', name: 'A', email: 'a@example.com' } });
   vi.stubGlobal('fetch', vi.fn(async (path: string, init: RequestInit) => {
     calls.push({ method: init.method!, path, body: init.body ? JSON.parse(String(init.body)) : undefined });
-    const data = path === '/v1/me' ? { survey: null, progress: {}, isAdmin }
+    const data = path === '/v1/me' ? { survey: null, progress: {}, isAdmin, ...(isAdmin ? rights : {}) }
       : path.endsWith('/content') ? { opportunities: [], mentorship: [item], reviews }
         : path.endsWith('/careers') ? { careers: [] } : { saved: true, id: 'i2' };
     return new Response(JSON.stringify(data), { status: 200 });
@@ -71,6 +73,15 @@ describe('admin page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send feedback' }));
     expect(await screen.findByText('Your feedback has been sent.')).toBeInTheDocument();
     expect(calls.find((c) => c.path === '/v1/feedback')?.body).toMatchObject({ message: 'Sample words', website: '' });
+  });
+
+  it('shows a co-admin only what they were given', async () => {
+    rights = { isOwner: false, areas: ['mentorship'], canDelete: false };
+    server(true);
+    open();
+    expect(await screen.findByText('Mentor A')).toBeInTheDocument();
+    for (const name of ['Team', 'Activity', 'Feedback inbox', 'Opportunities', 'Delete']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    rights = OWNER;
   });
 
   it('lists programmes on the public mentorship page', async () => {

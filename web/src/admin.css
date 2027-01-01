@@ -35,3 +35,9 @@
 .adm-check input { width: 20px; height: 20px; flex: none; }
 .adm-views { margin-bottom: 22px; }
 .adm-message { white-space: pre-wrap; }
+.adm-views { flex-wrap: wrap; border-radius: 22px; }
+.adm-role { margin-bottom: 14px; font-weight: 600; }
+.adm-team { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin-bottom: 18px; max-width: 620px; }
+.adm-team fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.adm-team legend { font-weight: 600; margin-bottom: 8px; }
+.adm .adm-check input { width: 20px; padding: 0; }

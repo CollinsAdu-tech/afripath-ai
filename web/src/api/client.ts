@@ -68,6 +68,7 @@ async function once<T>(method: Method, path: string, body?: unknown, outer?: Abo
     case 400:
     case 422: throw new ApiProblem('invalid', err?.message ?? 'Some answers could not be used.', { status: res.status, code: err?.code, details });
     case 429: throw new ApiProblem('server', err?.message ?? 'Please try again later.', { status: 429, code: err?.code });
+    case 403: throw new ApiProblem('server', err?.message ?? 'You do not have permission to do this.', { status: 403, code: err?.code });
     case 404: throw new ApiProblem('not_found', err?.message ?? 'That item was not found.', { status: 404, code: err?.code });
     default: throw new ApiProblem('server', 'Something went wrong on our side. Please try again.', { status: res.status, code: err?.code });
   }
@@ -107,7 +108,12 @@ export interface SavedData {
   survey: { profile: StudentProfile; updatedAt: string } | null;
   progress: Record<string, string[]>;
   isAdmin?: boolean;
+  isOwner?: boolean;
+  areas?: Area[];
+  canDelete?: boolean;
 }
+
+export type Area = 'opportunity' | 'mentorship' | 'review' | 'feedback';
 
 export type Kind = 'opportunity' | 'mentorship' | 'review';
 export interface Opportunity { id: string; visible: boolean; title: string; type: string; url: string; description: string; eligibility: string; deadline: string; careerId: string; verified: boolean }
@@ -152,4 +158,14 @@ export const sendFeedback = (entry: { name: string; message: string; website: st
 export const adminFeedback = {
   list: (token: string) => call<{ feedback: Feedback[] }>('GET', '/v1/admin/feedback', undefined, undefined, token),
   remove: (token: string, id: string) => once<{ deleted: boolean }>('DELETE', `/v1/admin/feedback/${id}`, undefined, undefined, token),
+};
+
+export interface Member { id: string; email: string; name: string; areas: Area[]; canDelete: boolean }
+export interface Activity { id: number; at: string; email: string; name: string; action: string; area: string; title: string; changes: { field: string; from: string; to: string }[] }
+/** Owner only. */
+export const adminTeam = {
+  list: (token: string) => call<{ members: Member[] }>('GET', '/v1/admin/team', undefined, undefined, token),
+  save: (token: string, member: Omit<Member, 'id'>) => once<{ saved: boolean }>('POST', '/v1/admin/team', member, undefined, token),
+  remove: (token: string, id: string) => once<{ removed: boolean }>('DELETE', `/v1/admin/team/${id}`, undefined, undefined, token),
+  activity: (token: string) => call<{ activity: Activity[] }>('GET', '/v1/admin/activity', undefined, undefined, token),
 };

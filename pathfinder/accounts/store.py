@@ -33,6 +33,24 @@ SCHEMA = (
          updated_at timestamptz NOT NULL DEFAULT now()
        )""",
     "CREATE TABLE IF NOT EXISTS site_seeded (kind text PRIMARY KEY)",
+    """CREATE TABLE IF NOT EXISTS site_admins (
+         id         uuid PRIMARY KEY,
+         email      text NOT NULL UNIQUE,
+         name       text NOT NULL,
+         areas      jsonb NOT NULL,
+         can_delete boolean NOT NULL DEFAULT false,
+         created_at timestamptz NOT NULL DEFAULT now()
+       )""",
+    """CREATE TABLE IF NOT EXISTS site_activity (
+         id      bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+         at      timestamptz NOT NULL DEFAULT now(),
+         email   text NOT NULL,
+         name    text NOT NULL,
+         action  text NOT NULL,
+         area    text NOT NULL,
+         title   text NOT NULL,
+         changes jsonb NOT NULL
+       )""",
     """CREATE TABLE IF NOT EXISTS site_feedback (
          id         uuid PRIMARY KEY,
          name       text NOT NULL DEFAULT '',
@@ -112,18 +130,75 @@ class Store:
             ).fetchall()
         return [{**data, "id": str(ident), "kind": kind, "visible": visible} for ident, kind, data, visible in rows]
 
-    def add_content(self, ident: str, kind: str, data: dict, visible: bool) -> None:
+    # Every admin change is written together with its activity entry: either both are saved or neither.
+    @staticmethod
+    def _log(c: psycopg.Connection, who: dict, action: str, area: str, title: str, before: dict, after: dict) -> None:
+        def short(v: Any) -> str:
+            return ("yes" if v else "no") if isinstance(v, bool) else ", ".join(v) if isinstance(v, list) else str(v or "")[:2000]
+
+        changes = [{"field": k, "from": short(before.get(k)), "to": short(after.get(k))}
+                   for k in dict.fromkeys([*before, *after]) if short(before.get(k)) != short(after.get(k))]
+        c.execute("INSERT INTO site_activity (email, name, action, area, title, changes) VALUES (%s, %s, %s, %s, %s, %s)",
+                  (who["email"], who["name"], action, area, title, Jsonb(changes)))
+
+    def add_content(self, ident: str, kind: str, data: dict, visible: bool, who: dict) -> None:
         with self._connect() as c:
             c.execute("INSERT INTO site_content (id, kind, data, visible) VALUES (%s, %s, %s, %s)", (ident, kind, Jsonb(data), visible))
+            self._log(c, who, "added", kind, data["title"], {}, {**data, "visible": visible})
 
-    def update_content(self, ident: str, kind: str, data: dict, visible: bool) -> bool:
+    def update_content(self, ident: str, kind: str, data: dict, visible: bool, who: dict) -> bool:
         with self._connect() as c:
-            return c.execute("UPDATE site_content SET data = %s, visible = %s, updated_at = now() WHERE id = %s AND kind = %s",
-                             (Jsonb(data), visible, ident, kind)).rowcount > 0
+            old = c.execute("SELECT data, visible FROM site_content WHERE id = %s AND kind = %s FOR UPDATE", (ident, kind)).fetchone()
+            if old is None:
+                return False
+            c.execute("UPDATE site_content SET data = %s, visible = %s, updated_at = now() WHERE id = %s", (Jsonb(data), visible, ident))
+            if old[0] != data or old[1] != visible:
+                action = "edited" if old[0] != data else "showed" if visible else "hid"
+                self._log(c, who, action, kind, data["title"], {**old[0], "visible": old[1]}, {**data, "visible": visible})
+        return True
 
-    def delete_content(self, ident: str, kind: str) -> bool:
+    def delete_content(self, ident: str, kind: str, who: dict) -> bool:
         with self._connect() as c:
-            return c.execute("DELETE FROM site_content WHERE id = %s AND kind = %s", (ident, kind)).rowcount > 0
+            old = c.execute("DELETE FROM site_content WHERE id = %s AND kind = %s RETURNING data, visible", (ident, kind)).fetchone()
+            if old is None:
+                return False
+            self._log(c, who, "deleted", kind, old[0].get("title", ""), {**old[0], "visible": old[1]}, {})
+        return True
+
+    # ---------------------------------------------------------------- co-admins
+    def find_admin(self, email: str) -> dict | None:
+        with self._connect() as c:
+            row = c.execute("SELECT name, areas, can_delete FROM site_admins WHERE email = %s", (email,)).fetchone()
+        return None if row is None else {"name": row[0], "areas": row[1], "canDelete": row[2]}
+
+    def list_admins(self) -> list[dict]:
+        with self._connect() as c:
+            rows = c.execute("SELECT id, email, name, areas, can_delete FROM site_admins ORDER BY created_at").fetchall()
+        return [{"id": str(i), "email": e, "name": n, "areas": a, "canDelete": d} for i, e, n, a, d in rows]
+
+    def save_admin(self, email: str, name: str, areas: list[str], can_delete: bool, who: dict) -> None:
+        with self._connect() as c:
+            old = c.execute("SELECT name, areas, can_delete FROM site_admins WHERE email = %s FOR UPDATE", (email,)).fetchone()
+            c.execute("""INSERT INTO site_admins (id, email, name, areas, can_delete) VALUES (%s, %s, %s, %s, %s)
+                         ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name, areas = EXCLUDED.areas, can_delete = EXCLUDED.can_delete""",
+                      (uuid.uuid4(), email, name, Jsonb(areas), can_delete))
+            before = {} if old is None else {"name": old[0], "areas": old[1], "canDelete": old[2]}
+            self._log(c, who, "added" if old is None else "changed", "team", email, before,
+                      {"name": name, "areas": areas, "canDelete": can_delete})
+
+    def remove_admin(self, ident: str, who: dict) -> bool:
+        with self._connect() as c:
+            old = c.execute("DELETE FROM site_admins WHERE id = %s RETURNING email, name, areas", (ident,)).fetchone()
+            if old is None:
+                return False
+            self._log(c, who, "removed", "team", old[0], {"name": old[1], "areas": old[2]}, {})
+        return True
+
+    def list_activity(self) -> list[dict]:
+        with self._connect() as c:
+            rows = c.execute("SELECT id, at, email, name, action, area, title, changes FROM site_activity ORDER BY id DESC LIMIT 300").fetchall()
+        return [{"id": i, "at": at.isoformat(), "email": e, "name": n, "action": ac, "area": ar, "title": t, "changes": ch}
+                for i, at, e, n, ac, ar, t, ch in rows]
 
     def add_feedback(self, name: str, message: str, hourly_limit: int) -> bool:
         """False when too many messages arrived in the last hour (a guard against flooding)."""
@@ -139,6 +214,10 @@ class Store:
             rows = c.execute("SELECT id, name, message, created_at FROM site_feedback ORDER BY created_at DESC LIMIT 500").fetchall()
         return [{"id": str(i), "name": n, "message": m, "createdAt": at.isoformat()} for i, n, m, at in rows]
 
-    def delete_feedback(self, ident: str) -> bool:
+    def delete_feedback(self, ident: str, who: dict) -> bool:
         with self._connect() as c:
-            return c.execute("DELETE FROM site_feedback WHERE id = %s", (ident,)).rowcount > 0
+            old = c.execute("DELETE FROM site_feedback WHERE id = %s RETURNING name, message", (ident,)).fetchone()
+            if old is None:
+                return False
+            self._log(c, who, "deleted", "feedback", old[0] or "No name given", {"message": old[1]}, {})
+        return True

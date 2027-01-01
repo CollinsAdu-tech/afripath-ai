@@ -1,4 +1,4 @@
-"""Feedback about the site: anyone may send it, only an admin can read it."""
+"""Feedback about the site: anyone may send it; only admins given the inbox can read it."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ HOURLY_LIMIT = 60  # across all visitors
 
 
 def register(app: FastAPI, respond: Callable[[Any], Any], store: Any,
-             require_store: Callable[[], None], require_admin: Callable[[Request], None], db: Callable) -> None:
+             require_store: Callable[[], None], access: Any, db: Callable) -> None:
     def text(raw: dict, name: str, limit: int) -> str:
         value = raw.get(name) or ""
         if not isinstance(value, str) or len(value.strip()) > limit:
@@ -38,16 +38,16 @@ def register(app: FastAPI, respond: Callable[[Any], Any], store: Any,
 
     @app.get("/v1/admin/feedback", include_in_schema=False)
     def read(request: Request):
-        require_admin(request)
+        access.require(request, "feedback")
         return respond({"feedback": db(store.list_feedback)})
 
     @app.delete("/v1/admin/feedback/{ident}", include_in_schema=False)
     def remove(ident: str, request: Request):
-        require_admin(request)
+        who = access.require(request, "feedback", delete=True)
         try:
             key = str(uuid.UUID(ident))
         except ValueError:
             key = ""
-        if not key or not db(store.delete_feedback, key):
+        if not key or not db(store.delete_feedback, key, who):
             raise ApiError(404, "NOT_FOUND", "That message does not exist.")
         return respond({"deleted": True})

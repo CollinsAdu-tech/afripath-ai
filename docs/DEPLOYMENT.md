@@ -115,6 +115,7 @@ Endpoints, all needing `Authorization: Bearer <token>`: `GET /v1/me`, `PUT /v1/m
 
 ### Admin page
 
-Set `ADMIN_EMAILS` on Render (comma separated). Those people, once signed in with a confirmed email, can
+Set `ADMIN_EMAILS` on Render (comma separated). These are the owners: they can add co-admins with
+limited rights under **Team** and see every change under **Activity**. Owners, once signed in with a confirmed email, can
 add, edit, hide and delete opportunities and mentorship programmes at `/admin`. Roadmap pages still take
 their leads from the knowledge base files.

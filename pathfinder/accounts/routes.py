@@ -11,7 +11,7 @@ from fastapi import FastAPI, Request
 
 from ..api.errors import ApiError
 from ..engine import Engine
-from . import content, feedback
+from . import content, feedback, team
 from .auth import TokenVerifier
 from .store import Store
 
@@ -55,13 +55,6 @@ def register(app: FastAPI, respond: Callable[[Any], Any], engine: Engine | None,
             raise ApiError(503, "ACCOUNTS_UNAVAILABLE", "Accounts are not available right now.")
         return verifier.user_id(request.headers.get("authorization"))
 
-    def is_admin(user_id: str) -> bool:
-        return bool(admin_emails) and db(store.verified_email, user_id) in admin_emails
-
-    def require_admin(request: Request) -> None:
-        if not is_admin(student(request)):
-            raise ApiError(403, "NOT_ALLOWED", "This page is for the site admin.")
-
     def body(request: Request) -> dict:
         value = request.state.body
         if not isinstance(value, dict):
@@ -75,15 +68,20 @@ def register(app: FastAPI, respond: Callable[[Any], Any], engine: Engine | None,
             print(f"database error: {type(e).__name__}", file=sys.stderr, flush=True)
             raise ApiError(503, "ACCOUNTS_UNAVAILABLE", "Your saved data cannot be reached right now.") from None
 
+    access = team.Access(store, admin_emails, student, db)
+
     # Plain `def` routes run in a thread, so database and key lookups do not block other visitors.
     @app.get("/v1/me", include_in_schema=False)
     def get_me(request: Request):
         uid = student(request)
         data = db(store.load, uid)
         try:
-            data["isAdmin"] = is_admin(uid)
+            who = access.of(uid)
         except ApiError:
-            data["isAdmin"] = False  # saved data still loads if the admin lookup fails
+            who = None  # saved data still loads if the admin lookup fails
+        data["isAdmin"] = who is not None
+        if who:
+            data.update(isOwner=who["isOwner"], areas=who["areas"], canDelete=who["canDelete"])
         return respond(data)
 
     @app.put("/v1/me/survey", include_in_schema=False)
@@ -119,5 +117,6 @@ def register(app: FastAPI, respond: Callable[[Any], Any], engine: Engine | None,
         db(store.delete, uid)
         return respond({"deleted": True})
 
-    content.register(app, respond, engine, store, require_store, require_admin, db)
-    feedback.register(app, respond, store, require_store, require_admin, db)
+    content.register(app, respond, engine, store, require_store, access, db)
+    feedback.register(app, respond, store, require_store, access, db)
+    team.register(app, respond, access)

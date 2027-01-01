@@ -83,7 +83,7 @@ def starting_opportunities(engine: Engine) -> list[dict]:
 
 
 def register(app: FastAPI, respond: Callable[[Any], Any], engine: Engine | None, store: Any,
-             require_store: Callable[[], None], require_admin: Callable[[Request], None], db: Callable) -> None:
+             require_store: Callable[[], None], access: Any, db: Callable) -> None:
     def seeded() -> None:
         if engine is not None:
             db(store.seed_content, "opportunity", starting_opportunities(engine))
@@ -115,32 +115,37 @@ def register(app: FastAPI, respond: Callable[[Any], Any], engine: Engine | None,
 
     @app.get("/v1/admin/content", include_in_schema=False)
     def all_content(request: Request):
-        require_admin(request)
-        return respond(listing(include_hidden=True))
+        areas = access.require(request)["areas"]
+        everything = listing(include_hidden=True)
+        # A co-admin only receives the lists they were given.
+        keys = {"opportunity": "opportunities", "mentorship": "mentorship", "review": "reviews"}
+        return respond({key: everything[key] if kind in areas else [] for kind, key in keys.items()})
 
     @app.post("/v1/admin/content/{kind}", include_in_schema=False)
     def add(kind: str, request: Request):
-        require_admin(request)
         if kind not in KINDS:
             raise ApiError(404, "NOT_FOUND", "Unknown kind of content.")
+        who = access.require(request, kind)
         data, visible = clean_item(kind, payload(request), engine)
         new_id = str(uuid.uuid4())
-        db(store.add_content, new_id, kind, data, visible)
+        db(store.add_content, new_id, kind, data, visible, who)
         return respond({"id": new_id})
 
     @app.put("/v1/admin/content/{kind}/{ident}", include_in_schema=False)
     def change(kind: str, ident: str, request: Request):
-        require_admin(request)
         if kind not in KINDS:
             raise ApiError(404, "NOT_FOUND", "Unknown kind of content.")
+        who = access.require(request, kind)
         data, visible = clean_item(kind, payload(request), engine)
-        if not db(store.update_content, item_id(ident), kind, data, visible):
+        if not db(store.update_content, item_id(ident), kind, data, visible, who):
             raise ApiError(404, "NOT_FOUND", "That item does not exist.")
         return respond({"saved": True})
 
     @app.delete("/v1/admin/content/{kind}/{ident}", include_in_schema=False)
     def remove(kind: str, ident: str, request: Request):
-        require_admin(request)
-        if kind not in KINDS or not db(store.delete_content, item_id(ident), kind):
+        if kind not in KINDS:
+            raise ApiError(404, "NOT_FOUND", "Unknown kind of content.")
+        who = access.require(request, kind, delete=True)
+        if not db(store.delete_content, item_id(ident), kind, who):
             raise ApiError(404, "NOT_FOUND", "That item does not exist.")
         return respond({"deleted": True})

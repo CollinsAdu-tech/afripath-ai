@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { account } from '../api/client';
+import { account, type Area } from '../api/client';
 import { listProgress, mergeProgress, clearProgress } from '../lib/progressStore';
 import { readJson, removeKey, writeJson } from '../lib/storage';
 import { useAnswers } from '../survey/AnswersContext';
@@ -13,6 +13,8 @@ interface Ctx {
   user: auth.User | null;
   problem: string | null;
   isAdmin: boolean;
+  /** What an admin may do. The server checks again on every request. */
+  access: Access;
   /** A fresh login token for calls made outside this file. */
   token: () => Promise<string>;
   signIn: () => Promise<void>;
@@ -22,9 +24,12 @@ interface Ctx {
   saveProgress: (careerId: string, done: string[]) => Promise<void>;
 }
 
+export interface Access { isOwner: boolean; areas: Area[]; canDelete: boolean }
+const NO_ACCESS: Access = { isOwner: false, areas: [], canDelete: false };
+
 const NOT_SAVING = async () => {};
 // Without a provider (and for visitors without an account) nothing is saved online.
-const AccountCtx = createContext<Ctx>({ status: 'signedOut', user: null, problem: null, isAdmin: false, token: async () => '', signIn: NOT_SAVING, signOut: NOT_SAVING, deleteData: NOT_SAVING, saveSurvey: NOT_SAVING, saveProgress: NOT_SAVING });
+const AccountCtx = createContext<Ctx>({ status: 'signedOut', user: null, problem: null, isAdmin: false, access: NO_ACCESS, token: async () => '', signIn: NOT_SAVING, signOut: NOT_SAVING, deleteData: NOT_SAVING, saveSurvey: NOT_SAVING, saveProgress: NOT_SAVING });
 
 // Whose data is in this browser, so one student's ticks never end up in another's account on a shared device.
 const OWNER = 'afripath.owner';
@@ -36,6 +41,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<auth.User | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [isAdmin, setAdmin] = useState(false);
+  const [access, setAccess] = useState<Access>(NO_ACCESS);
   const latest = useRef(answers);
   latest.current = answers;
 
@@ -67,6 +73,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       try {
         const saved = await account.load(session.token);
         setAdmin(saved.isAdmin === true);
+        setAccess({ isOwner: saved.isOwner === true, areas: saved.areas ?? [], canDelete: saved.canDelete === true });
         // Answers typed in this tab are newer than the saved ones, so they win.
         if (!hasAnswers(buildProfile(latest.current)) && saved.survey) {
           for (const [k, v] of Object.entries(saved.survey.profile)) setAnswer(k as AnswerKey, v as AnswerValue);
@@ -92,6 +99,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     forgetDevice();
     setUser(null);
     setAdmin(false);
+    setAccess(NO_ACCESS);
     setProblem(null);
     setStatus('signedOut');
   }, [forgetDevice]);
@@ -121,8 +129,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     return queue.current;
   }, [token]);
 
-  const value = useMemo(() => ({ status, user, problem, isAdmin, token, signIn, signOut, deleteData, saveSurvey, saveProgress }),
-    [status, user, problem, isAdmin, token, signIn, signOut, deleteData, saveSurvey, saveProgress]);
+  const value = useMemo(() => ({ status, user, problem, isAdmin, access, token, signIn, signOut, deleteData, saveSurvey, saveProgress }),
+    [status, user, problem, isAdmin, access, token, signIn, signOut, deleteData, saveSurvey, saveProgress]);
   return <AccountCtx.Provider value={value}>{children}</AccountCtx.Provider>;
 }
 
