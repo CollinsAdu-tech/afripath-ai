@@ -33,6 +33,12 @@ SCHEMA = (
          updated_at timestamptz NOT NULL DEFAULT now()
        )""",
     "CREATE TABLE IF NOT EXISTS site_seeded (kind text PRIMARY KEY)",
+    """CREATE TABLE IF NOT EXISTS site_feedback (
+         id         uuid PRIMARY KEY,
+         name       text NOT NULL DEFAULT '',
+         message    text NOT NULL,
+         created_at timestamptz NOT NULL DEFAULT now()
+       )""",
 )
 
 
@@ -118,3 +124,21 @@ class Store:
     def delete_content(self, ident: str, kind: str) -> bool:
         with self._connect() as c:
             return c.execute("DELETE FROM site_content WHERE id = %s AND kind = %s", (ident, kind)).rowcount > 0
+
+    def add_feedback(self, name: str, message: str, hourly_limit: int) -> bool:
+        """False when too many messages arrived in the last hour (a guard against flooding)."""
+        with self._connect() as c:
+            recent = c.execute("SELECT count(*) FROM site_feedback WHERE created_at > now() - interval '1 hour'").fetchone()[0]
+            if recent >= hourly_limit:
+                return False
+            c.execute("INSERT INTO site_feedback (id, name, message) VALUES (%s, %s, %s)", (uuid.uuid4(), name, message))
+        return True
+
+    def list_feedback(self) -> list[dict]:
+        with self._connect() as c:
+            rows = c.execute("SELECT id, name, message, created_at FROM site_feedback ORDER BY created_at DESC LIMIT 500").fetchall()
+        return [{"id": str(i), "name": n, "message": m, "createdAt": at.isoformat()} for i, n, m, at in rows]
+
+    def delete_feedback(self, ident: str) -> bool:
+        with self._connect() as c:
+            return c.execute("DELETE FROM site_feedback WHERE id = %s", (ident,)).rowcount > 0

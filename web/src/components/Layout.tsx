@@ -9,6 +9,7 @@ export const NAV = [
   { to: '/opportunities', label: 'Opportunities' },
   { to: '/mentorship', label: 'Live Mentorship' },
   { to: '/about', label: 'About' },
+  { to: '/feedback', label: 'Feedback' },
   { to: '/afripath-ai', label: SITE, ai: true },
 ] as const;
 

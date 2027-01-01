@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as auth from '../account/auth';
 import { AccountProvider } from '../account/AccountContext';
 import { HomePage } from '../pages/HomePage';
+import { FeedbackPage } from '../pages/FeedbackPage';
 import { AdminPage } from '../pages/AdminPage';
 import { MentorshipPage } from '../pages/MentorshipPage';
 import { AnswersProvider } from '../survey/AnswersContext';
@@ -61,6 +62,15 @@ describe('admin page', () => {
     open(<HomePage />);
     expect(await screen.findByText('Sample words')).toBeInTheDocument();
     reviews = [];
+  });
+
+  it('sends feedback and confirms it', async () => {
+    server(false);
+    open(<FeedbackPage />);
+    await userEvent.type(screen.getByLabelText('Your feedback'), 'Sample words');
+    await userEvent.click(screen.getByRole('button', { name: 'Send feedback' }));
+    expect(await screen.findByText('Your feedback has been sent.')).toBeInTheDocument();
+    expect(calls.find((c) => c.path === '/v1/feedback')?.body).toMatchObject({ message: 'Sample words', website: '' });
   });
 
   it('lists programmes on the public mentorship page', async () => {

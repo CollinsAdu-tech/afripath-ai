@@ -39,7 +39,7 @@ beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => undefined
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('every page', () => {
-  const routes = ['/', '/afripath-ai', '/about', '/opportunities', '/mentorship', '/login', '/privacy', '/nope'];
+  const routes = ['/', '/afripath-ai', '/about', '/feedback', '/opportunities', '/mentorship', '/login', '/privacy', '/nope'];
   for (const r of routes) {
     it(`${r} has exactly one h1 and a main landmark`, async () => {
       mockApi();
@@ -56,7 +56,7 @@ describe('every page', () => {
     const header = screen.getAllByRole('navigation')[0]!;
     const hrefs = within(header).getAllByRole('link').map((a) => a.getAttribute('href'));
     for (const n of NAV) expect(hrefs).toContain(n.to);
-    expect(NAV.map((n) => n.label)).toEqual(['Opportunities', 'Live Mentorship', 'About', 'AfriPath AI']);
+    expect(NAV.map((n) => n.label)).toEqual(['Opportunities', 'Live Mentorship', 'About', 'Feedback', 'AfriPath AI']);
   });
 });
 

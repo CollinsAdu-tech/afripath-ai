@@ -74,3 +74,21 @@ def test_a_review_needs_permission_before_it_is_shown(client):
     assert client.get("/v1/content").json()["reviews"] == []
     assert client.post(path, headers=boss, json={**review, "consent": True}).status_code == 200
     assert [r["quote"] for r in client.get("/v1/content").json()["reviews"]] == ["Sample words"]
+
+
+def test_anyone_can_send_feedback_but_only_the_admin_reads_it(client, monkeypatch):
+    from pathfinder.accounts import feedback
+
+    with Store(DB)._connect() as c:
+        c.execute("DELETE FROM site_feedback")
+    assert client.post("/v1/feedback", json={"message": "Sample words"}).status_code == 200
+    assert client.post("/v1/feedback", json={"message": "  "}).status_code == 422
+    assert client.post("/v1/feedback", json={"message": "x" * 1501}).status_code == 422
+    assert client.post("/v1/feedback", json={"message": "bot", "website": "x"}).status_code == 200
+    assert client.get("/v1/admin/feedback").status_code == 401
+    assert client.get("/v1/admin/feedback", headers=token("student")).status_code == 403
+    items = client.get("/v1/admin/feedback", headers=token("boss")).json()["feedback"]
+    assert [i["message"] for i in items] == ["Sample words"]
+    monkeypatch.setattr(feedback, "HOURLY_LIMIT", 1)
+    assert client.post("/v1/feedback", json={"message": "again"}).status_code == 429
+    assert client.delete(f"/v1/admin/feedback/{items[0]['id']}", headers=token("boss")).status_code == 200

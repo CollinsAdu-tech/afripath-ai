@@ -3,6 +3,7 @@ import { Layout } from './components/Layout';
 import { lazy, Suspense } from 'react';
 import { Spinner } from './components/ui';
 import { AboutPage } from './pages/AboutPage';
+import { FeedbackPage } from './pages/FeedbackPage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { MentorshipPage } from './pages/MentorshipPage';
@@ -26,6 +27,7 @@ export function App() {
         <Route path="roadmap/:careerId" element={<RoadmapPage />} />
         <Route path="opportunities" element={<OpportunitiesPage />} />
         <Route path="mentorship" element={<MentorshipPage />} />
+        <Route path="feedback" element={<FeedbackPage />} />
         <Route path="about" element={<AboutPage />} />
         <Route path="admin" element={<Suspense fallback={<Spinner label="Loading" />}><AdminPage /></Suspense>} />
         <Route path="login" element={<LoginPage />} />

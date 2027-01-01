@@ -3,6 +3,7 @@ import { admin, api, type Content, type Draft, type Kind, type Mentorship, type 
 import { useAccount } from '../account/AccountContext';
 import { LinkButton, Spinner } from '../components/ui';
 import { useTitle } from '../lib/useTitle';
+import { FeedbackInbox } from './FeedbackInbox';
 import '../admin.css';
 
 type Item = Opportunity | Mentorship | Review;
@@ -191,6 +192,7 @@ function Dashboard() {
 }
 
 export function AdminPage() {
+  const [view, setView] = useState<'content' | 'feedback'>('content');
   const { status, isAdmin } = useAccount();
   useTitle('Admin');
   return (
@@ -204,7 +206,15 @@ export function AdminPage() {
           <p><LinkButton to="/login">{status === 'signedOut' ? 'Sign in' : 'Your profile'}</LinkButton></p>
         </div>
       )}
-      {status === 'signedIn' && isAdmin && <Dashboard />}
+      {status === 'signedIn' && isAdmin && (
+        <>
+          <div className="adm-tabs adm-views" role="group" aria-label="Admin section">
+            <button type="button" aria-pressed={view === 'content'} onClick={() => setView('content')}>Website content</button>
+            <button type="button" aria-pressed={view === 'feedback'} onClick={() => setView('feedback')}>Feedback inbox</button>
+          </div>
+          {view === 'content' ? <Dashboard /> : <FeedbackInbox />}
+        </>
+      )}
     </section>
   );
 }

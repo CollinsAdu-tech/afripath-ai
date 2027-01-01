@@ -26,6 +26,7 @@ ROUTE_METHODS: dict[str, str] = {
     "/v1/me": "GET, DELETE",
     "/v1/me/survey": "PUT",
     "/v1/me/progress": "PUT",
+    "/v1/feedback": "POST",
 }
 
 

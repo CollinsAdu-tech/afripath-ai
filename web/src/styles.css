@@ -472,3 +472,10 @@ ul.plain { list-style: none; padding-left: 0 !important; }
 .review blockquote { margin: 0; font-size: 1.08rem; white-space: pre-line; }
 .review figcaption b { display: block; font-family: var(--head); }
 .review figcaption span { color: var(--muted); font-size: .9rem; }
+
+/* ---------- Feedback form ---------- */
+.feedback-box { max-width: 640px; margin-inline: auto; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.feedback-box label { font-weight: 600; }
+.feedback-box input, .feedback-box textarea { font: inherit; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); }
+.feedback-box small { color: var(--muted); }
+.feedback-box .feedback-trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }

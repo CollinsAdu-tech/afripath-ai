@@ -11,7 +11,7 @@ from fastapi import FastAPI, Request
 
 from ..api.errors import ApiError
 from ..engine import Engine
-from . import content
+from . import content, feedback
 from .auth import TokenVerifier
 from .store import Store
 
@@ -120,3 +120,4 @@ def register(app: FastAPI, respond: Callable[[Any], Any], engine: Engine | None,
         return respond({"deleted": True})
 
     content.register(app, respond, engine, store, require_store, require_admin, db)
+    feedback.register(app, respond, store, require_store, require_admin, db)

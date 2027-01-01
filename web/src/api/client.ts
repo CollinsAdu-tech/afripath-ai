@@ -67,6 +67,7 @@ async function once<T>(method: Method, path: string, body?: unknown, outer?: Abo
     case 503: throw new ApiProblem('unavailable', 'AfriPath AI is temporarily unavailable. Please try again shortly.', { status: 503 });
     case 400:
     case 422: throw new ApiProblem('invalid', err?.message ?? 'Some answers could not be used.', { status: res.status, code: err?.code, details });
+    case 429: throw new ApiProblem('server', err?.message ?? 'Please try again later.', { status: 429, code: err?.code });
     case 404: throw new ApiProblem('not_found', err?.message ?? 'That item was not found.', { status: 404, code: err?.code });
     default: throw new ApiProblem('server', 'Something went wrong on our side. Please try again.', { status: res.status, code: err?.code });
   }
@@ -143,4 +144,12 @@ export const api = {
     call<RecommendationResponse>('POST', '/v1/recommendations', { profile, options: { maxResults: 3 } }, signal),
   roadmap: (careerId: string, profile: StudentProfile, signal?: AbortSignal) =>
     call<RoadmapResponse>('POST', '/v1/roadmaps', { careerId, profile }, signal),
+};
+
+export interface Feedback { id: string; name: string; message: string; createdAt: string }
+// Not retried: a repeat could send the same message twice.
+export const sendFeedback = (entry: { name: string; message: string; website: string }) => once<{ sent: boolean }>('POST', '/v1/feedback', entry);
+export const adminFeedback = {
+  list: (token: string) => call<{ feedback: Feedback[] }>('GET', '/v1/admin/feedback', undefined, undefined, token),
+  remove: (token: string, id: string) => once<{ deleted: boolean }>('DELETE', `/v1/admin/feedback/${id}`, undefined, undefined, token),
 };
